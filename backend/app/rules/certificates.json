@@ -1,0 +1,28 @@
+{
+  "Achievement": [
+    "first place",
+    "second place",
+    "third place",
+    "first prize",
+    "second prize",
+    "third prize",
+    "winner",
+    "runner-up",
+    "ranked first",
+    "ranked second"
+  ],
+  "Course completion": [
+    "successfully completed",
+    "successfully completing",
+    "completed the course",
+    "course completion",
+    "completion of the course"
+  ],
+  "Participation": [
+    "participated in",
+    "participating in",
+    "attended",
+    "participation in",
+    "certificate of participation"
+  ]
+}
