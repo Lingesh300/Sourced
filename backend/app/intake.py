@@ -1,4 +1,5 @@
 import json
+import os
 from threading import Lock
 from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
@@ -61,7 +62,10 @@ def read(doc_id:UUID, background:BackgroundTasks, identity=Depends(session)):
     rows=remote(f"/rest/v1/documents?select=id,object_path,mime_type&id=eq.{doc_id}",token)
     if not rows:
         raise HTTPException(404,"Certificate unavailable.")
-    background.add_task(process,rows[0],token,True)
+    if os.environ.get("VERCEL"):
+        process(rows[0],token,True)
+    else:
+        background.add_task(process,rows[0],token,True)
     return {"accepted":True}
 
 

@@ -80,6 +80,7 @@ function SignIn() {
 export default function Accounts({children}) {
   const [session,setSession] = useState(undefined)
   const [verified,setVerified] = useState(null)
+  const [waiting,setWaiting] = useState(false)
   const [error,setError] = useState('')
   const [attempt,setAttempt] = useState(0)
   useEffect(()=>{
@@ -93,17 +94,44 @@ export default function Accounts({children}) {
   useEffect(()=>{
     const controller = new AbortController()
     setError('')
+    setWaiting(false)
     if (token) {
+      let retries = 0
+      let timer
       async function verify() {
         try {
-          const res = await fetch(api+'/api/v1/me',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])})
-          if (!res.ok) throw new Error(res.status===401?'Your session expired. Please sign in again.':'The Sourced API is unavailable.')
+          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
+          const res = await fetch(api+'/api/v1/me',{headers:{Authorization:'Bearer '+token},signal})
+          if (controller.signal.aborted) return
+          if (res.status === 401) {
+            setError('Your session expired. Please sign in again.')
+            return
+          }
+          if (res.status >= 500) throw new Error('API unavailable')
+          if (!res.ok) {
+            setError('The server could not verify this account.')
+            return
+          }
           const user = await res.json()
-          if (user.id!==session.user.id) throw new Error('Account verification failed.')
-          if (!controller.signal.aborted) setVerified(token)
-        } catch (e) { if (!controller.signal.aborted) setError(e.message) }
+          if (controller.signal.aborted) return
+          if (user.id !== session.user.id) {
+            setError('Account verification failed.')
+            return
+          }
+          setVerified(token)
+        } catch {
+          if (controller.signal.aborted) return
+          if (retries < 3) {
+            retries += 1
+            setWaiting(true)
+            timer = setTimeout(verify, 3000 * retries)
+          } else {
+            setError('Could not reach the Sourced server. Check your connection and retry.')
+          }
+        }
       }
       verify()
+      return () => {controller.abort(); clearTimeout(timer)}
     } else setVerified(null)
     return ()=>controller.abort()
   },[token,session?.user.id,attempt])
@@ -112,7 +140,7 @@ export default function Accounts({children}) {
     if (result.error) setError(result.error.message)
   }
   if (session===null) return <SignIn/>
-  if (!token || verified!==token) return <main className="panel mx-auto" role="status">{error||'Opening your workspace…'}{error&&<><button onClick={()=>setAttempt(attempt+1)}>Retry</button><button onClick={signOut}>Sign out</button></>}</main>
+  if (!token || verified!==token) return <main className="panel mx-auto" role="status">{error||(waiting ? 'Waiting for Sourced to respond. Retrying automatically.' : 'Opening your workspace…')}{error&&<><button onClick={()=>setAttempt(attempt+1)}>Retry</button><button onClick={signOut}>Sign out</button></>}</main>
   const metadata=session.user.user_metadata || {}
   const accountName=[metadata.full_name,metadata.display_name,metadata.name,session.user.email].find(value=>typeof value==="string" && value.trim()) || "Account"
   return <><div key={session.user.id}><SessionToken.Provider value={token}>{children}</SessionToken.Provider></div><footer className="account-footer"><span title={accountName}>{accountName}</span><button onClick={signOut}>Sign out</button><span role="status">{error}</span></footer></>

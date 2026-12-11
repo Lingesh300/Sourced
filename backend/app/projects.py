@@ -11,7 +11,9 @@ from starlette.concurrency import run_in_threadpool
 
 from .documents import LIMIT,remote,session
 from .project_reader import read_file,propose,repository_key,read_repo,clean_tools
-from .supabase_api import PROJECT_URL
+from .supabase_api import PROJECT_URL, PUBLIC_KEY
+from urllib.request import Request as StorageRequest, urlopen
+from urllib.error import HTTPError, URLError
 
 router=APIRouter(prefix="/api/v1/projects")
 TABLE="/rest/v1/projects"
@@ -36,7 +38,7 @@ def save(token,kind,key,name,text,fields):
             if duplicate: return duplicate
         raise
 
-def import_file(data,name,identity):
+def import_file(data,name,identity, *, stored=False):
     user,token=identity
     key=hashlib.sha256(data).hexdigest()
     saved=existing(token,"document",key)
@@ -44,6 +46,8 @@ def import_file(data,name,identity):
     text=read_file(data,name)
     if not text.strip(): raise HTTPException(422,"No readable project text found. Try a clearer document.")
     fields=propose(text,PurePath(name).stem)
+    if stored:
+        return save(token,"document",key,name,text,fields)
     try:
         remote("/storage/v1/object/project-files/"+user+"/"+key,token,body=data,
                headers={"Content-Type":MIME[PurePath(name).suffix.lower()],"x-upsert":"false"})
@@ -60,6 +64,31 @@ async def document(request:Request, filename:str=Query(min_length=1,max_length=2
         if len(block)+len(data)>LIMIT: raise HTTPException(413,"Choose a project file of 10 MiB or less.")
         data.extend(block)
     return await run_in_threadpool(import_file,bytes(data),filename,identity)
+
+class StoredProject(BaseModel):
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    filename: str = Field(min_length=1,max_length=240)
+
+@router.post("/from-storage")
+def stored_project(body:StoredProject, identity=Depends(session)):
+    user,token=identity
+    suffix=PurePath(body.filename).suffix.lower()
+    if suffix not in MIME or any(c in "/\\" or ord(c)<32 for c in body.filename):
+        raise HTTPException(415,"Choose a PDF or Word .docx file.")
+    url=f"{PROJECT_URL}/storage/v1/object/authenticated/project-files/{user}/{body.digest}"
+    req=StorageRequest(url,headers={"apikey":PUBLIC_KEY,"Authorization":"Bearer "+token})
+    try:
+        with urlopen(req,timeout=30) as response:
+            data=response.read(LIMIT+1)
+    except HTTPError as error:
+        raise HTTPException(404 if error.code in (400,403,404) else 502,"Project file unavailable.") from error
+    except (URLError,TimeoutError) as error:
+        raise HTTPException(503,"Could not reach project storage.") from error
+    if len(data)>LIMIT:
+        raise HTTPException(413,"Choose a project file of 10 MiB or less.")
+    if hashlib.sha256(data).hexdigest()!=body.digest or not data.startswith(b"%PDF-" if suffix==".pdf" else b"PK\x03\x04"):
+        raise HTTPException(422,"Project file does not match its upload.")
+    return import_file(data,body.filename,identity,stored=True)
 
 class Repository(BaseModel):
     url:str=Field(max_length=300)
