@@ -100,3 +100,44 @@ body{background:radial-gradient(ellipse at 0 8%,#d8e9e0 0,transparent 44%),radia
 .skill-group-card>header{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#e5f1eb;border-radius:9px;padding:12px 16px}
 .skill-group-card h4{margin:0;font-size:1.1rem;color:#174e41;overflow-wrap:anywhere}
 .skill-group-card>header span{white-space:nowrap;font-size:.88rem}
+
+.auth-form .password-field button:not(.primary),
+.auth-form button.forgot:not(.primary) {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  color: #426960;
+}
+.auth-form .password-field button {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  height: calc(100% - 4px);
+  border-radius: 8px;
+}
+.auth-form .password-field button:hover { color: #073d36; }
+.auth-form button.forgot:not(.primary) {
+  justify-self: end;
+  padding: 4px 0;
+  min-height: 32px;
+  font-size: .9rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.password-page { width: min(100%, 460px); margin-top: 8vh; }
+.account-menu { position: relative; }
+.account-menu summary {
+  cursor: pointer;
+  font-weight: 600;
+  max-width: min(12em, 44vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-menu button {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px #123a3026;
+}

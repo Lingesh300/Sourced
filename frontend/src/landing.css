@@ -31,7 +31,7 @@ a:focus-visible { outline: 3px solid #91551f; outline-offset: 4px; }
 .brand span { color: #59896f; }
 .hero { display: grid; grid-template-columns: 1.05fr 1fr; align-items: center; gap: 8%; padding: clamp(48px,7vw,94px) 0; }
 h1, h2, h3, p { margin: 0; }
-h1 { font: 500 clamp(3.8rem,6.7vw,6.5rem)/.99 Georgia,serif; letter-spacing: -.065em; }
+h1 { font: 500 clamp(2.5rem,5.1vw,4.9rem)/1.04 Georgia,serif; letter-spacing: -.065em; }
 h1 em { display: block; color: #426f62; }
 .hero > div > p { max-width: 44ch; margin: 24px 0 28px; color: #39554c; }
 .cta { display: inline-flex; align-items: center; gap: 24px; background: #193f36; color: white; padding: 13px 21px; border-radius: 10px; }
