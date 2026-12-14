@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sourcedres.vercel.app/sitemap.xml
