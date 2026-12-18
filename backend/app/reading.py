@@ -26,6 +26,9 @@ def ocr(image):
     native = os.getenv("TESSERACT_CMD") or shutil.which("tesseract")
     if native:
         command = [native, "stdin", "stdout", "-l", "eng"]
+    elif os.environ.get("VERCEL"):
+        import sys
+        command = [sys.executable, str(Path(__file__).with_name("ocr_worker.py"))]
     else:
         script = Path(__file__).resolve().parents[1] / "ocr/read.cjs"
         if not (script.parent / "node_modules/tesseract.js").is_dir():
