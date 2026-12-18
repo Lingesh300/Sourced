@@ -17,7 +17,7 @@ export default function ResumeStudio({jobId,onOpened}){
   const [history,setHistory]=useState([]),[draft,setDraft]=useState(null),[working,setWorking]=useState(false)
   const [dirty,setDirty]=useState(false),[error,setError]=useState(''),[loading,setLoading]=useState(true)
   const [reload,setReload]=useState(0)
-  const [downloads,setDownloads]=useState({items:[],next:null})
+  const [downloadVersion,setDownloadVersion]=useState(0)
   async function openDraft(row){
     if(!row||row.approved){setDraft(row);setDirty(false);return}
     const {data}=await client.auth.getSession()
@@ -38,12 +38,9 @@ export default function ResumeStudio({jobId,onOpened}){
       setLoading(true);setError('')
       try {
         const created=jobId?await request(token,'/jobs/'+jobId+'/drafts','POST',undefined,abort.signal):null
-        const [list,events]=await Promise.all([
-          request(token,'/drafts','GET',undefined,abort.signal),
-          request(token,'/resume-downloads','GET',undefined,abort.signal)
-        ])
+        const list=await request(token,'/drafts','GET',undefined,abort.signal)
         const first=created||(list.length?await request(token,'/drafts/'+list[0].id,'GET',undefined,abort.signal):null)
-        if(!abort.signal.aborted){await openDraft(first);setHistory(list);setDownloads(events);if(created)onOpened()}
+        if(!abort.signal.aborted){await openDraft(first);setHistory(list);if(created)onOpened()}
       }catch(e){if(!abort.signal.aborted)setError(e.message)}
       finally{if(!abort.signal.aborted)setLoading(false)}
     }
@@ -101,11 +98,7 @@ export default function ResumeStudio({jobId,onOpened}){
     const blob=await request(token,'/drafts/'+draft.id+'/export.'+format,'POST')
     const url=URL.createObjectURL(blob),a=document.createElement('a')
     a.href=url;a.download='Sourced-Resume.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
-    setDownloads(await request(token,'/resume-downloads'))
-  }
-  async function olderDownloads(){
-    const page=await request(token,'/resume-downloads?before='+downloads.next)
-    setDownloads(previous=>({items:[...previous.items,...page.items],next:page.next}))
+    setDownloadVersion(version=>version+1)
   }
   function claimParts(text, section){
     if(section==='skills')return {list:text.trim().replace(/^(?:technologies|skills|tools|languages):\s*/i,''),prose:''}
@@ -160,16 +153,45 @@ export default function ResumeStudio({jobId,onOpened}){
       <button disabled={working||!dirty} onClick={()=>run(save)}>Save draft</button>
       {approvalError&&<p role="alert">{approvalError}</p>}
       {draft.approved?<><h3>Approved resume</h3>{previewUrl?<iframe className="resume-preview" title="Approved resume PDF" src={previewUrl}/>:previewError?<p role="alert">{previewError} <button onClick={()=>setPreviewAttempt(v=>v+1)}>Retry preview</button></p>:<button type="button" className="primary" disabled aria-busy="true"><span className="approve-spinner"/>Loading approved resume…</button>}{['pdf','docx'].map(format=><button key={format} className="primary" disabled={working} onClick={()=>run(()=>download(format))}>{format==='pdf'?'Download PDF':'Download Word (.docx)'}</button>)}</>:<button className="primary" disabled={working} aria-busy={approving} onClick={approve}>{approving?<><span className="approve-spinner"/>Approving…</>:'Approve resume'}</button>}</section></>}
-    {!loading&&<section className="panel"><h2>Download history</h2>
-      {downloads.items.length?<><p>Upload counts reflect your library when each file was generated.</p>
-        <ul>{downloads.items.map(event=><li key={event.id}><strong>{event.title}</strong>
-          <div>{new Date(event.created_at).toLocaleString()} · Revision {event.revision}</div>
-          <div>Certificates uploaded: {event.certificate_count} · Project summaries uploaded: {event.project_count}</div>
-        </li>)}</ul>
-        {downloads.next&&<button disabled={working} onClick={()=>run(olderDownloads)}>Show older downloads</button>}
-      </>:<p>Your downloads will appear here.</p>}
-    </section>}
+    {!loading&&<DownloadHistory key={downloadVersion}/>}
   </>
 }
 
-
+export function DownloadHistory(){
+  const token=useContext(SessionToken)
+  const [downloads,setDownloads]=useState(null)
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [attempt,setAttempt]=useState(0)
+  useEffect(()=>{
+    const abort=new AbortController()
+    setError('')
+    request(token,'/resume-downloads','GET',undefined,abort.signal)
+      .then(result=>{if(!abort.signal.aborted)setDownloads(result)})
+      .catch(e=>{if(!abort.signal.aborted)setError(e.message)})
+    return ()=>abort.abort()
+  },[token,attempt])
+  async function older(){
+    setBusy(true)
+    setError('')
+    try {
+      const page=await request(token,'/resume-downloads?before='+downloads.next)
+      setDownloads(previous=>({items:[...previous.items,...page.items],next:page.next}))
+    } catch(e){setError(e.message)}
+    finally {setBusy(false)}
+  }
+  return <section className="panel download-log">
+    <h2>Download history</h2>
+    {error&&<p role="alert">{error} {!downloads&&<button onClick={()=>setAttempt(n=>n+1)}>Retry</button>}</p>}
+    {!downloads&&!error&&<p role="status">Loading downloads…</p>}
+    {downloads&&(!downloads.items.length?<p>Your downloads will appear here.</p>:<>
+      <p>Library totals at the time of each download</p>
+      <ul>{downloads.items.map(event=><li key={event.id}>
+        <strong>{event.title}</strong>
+        <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString()}</time>
+        <div>Revision {event.revision} · Certificates {event.certificate_count} · Projects {event.project_count}</div>
+      </li>)}</ul>
+      {downloads.next&&<button disabled={busy} onClick={older}>Show older downloads</button>}
+    </>)}
+  </section>
+}
