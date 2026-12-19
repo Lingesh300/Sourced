@@ -5,6 +5,7 @@ import re
 from pathlib import PurePath
 from uuid import UUID, uuid4
 from typing import Literal
+from .layouts import LAYOUTS, catalog
 from .pdf_export import render_resume_pdf,render_resume_word
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -269,7 +270,7 @@ def create(job_id:UUID, identity=Depends(session)):
     except HTTPException as error:
         if error.status_code!=409: raise
         return present(remote(query,token)[0],token)
-    return {**row,"skill_catalog":catalog,"lines":group_skills(validated(row["lines"],sources),catalog)}
+    return {**row,"new_draft":True,"skill_catalog":catalog,"lines":group_skills(validated(row["lines"],sources),catalog)}
 
 
 @router.get("/drafts")
@@ -399,7 +400,14 @@ def approve(draft_id:UUID,body:Revision,identity=Depends(session)):
     return {**stored,"skill_catalog":row["skill_catalog"],"lines":row["lines"]}
 
 
-def render_pdf(row,format="pdf"):
+@router.get("/resume-templates")
+def templates():
+    return catalog()
+
+
+def render_pdf(row,format="pdf",template="classic"):
+    if template not in LAYOUTS:
+        raise HTTPException(422, "Choose a supported resume template.")
     bullets = []
     def education_order(line):
         return {"College":0,"HSC":1,"SSLC":2}.get((line.get("school") or {}).get("kind"),3)
@@ -413,26 +421,26 @@ def render_pdf(row,format="pdf"):
             url=next((v for v in right.split(" | ") if re.search(r"https?://|www\.",v)),"")
             text="\n".join([left+"\t"+" | ".join(filter(None,[line["project_date"],url])),*rest])
         bullets.append({"section":section or "additional details","text":text})
-    if format=="docx":return render_resume_word(row["candidate"],row["contact"],bullets)
-    return render_resume_pdf(row["candidate"],row["contact"],None,bullets)
+    if format=="docx":return render_resume_word(row["candidate"],row["contact"],bullets,template)
+    return render_resume_pdf(row["candidate"],row["contact"],None,bullets,template)
 
 
 @router.get("/drafts/{draft_id}/preview.pdf")
-def preview(draft_id:UUID,identity=Depends(session)):
+def preview(draft_id:UUID,identity=Depends(session),template:str="classic"):
     row=present(get_owned(draft_id,identity[1]),identity[1])
     if not row["approved"]:
         raise HTTPException(409,"Approve the draft to preview it.")
     check_approval(row)
-    return Response(render_pdf(row),media_type="application/pdf",headers={"Cache-Control":"private, no-store"})
+    return Response(render_pdf(row,template=template),media_type="application/pdf",headers={"Cache-Control":"private, no-store"})
 
 @router.get("/drafts/{draft_id}/export.pdf")
 @router.post("/drafts/{draft_id}/export.{format}")
-def export(draft_id:UUID,identity=Depends(session),format:Literal["pdf","docx"]="pdf"):
+def export(draft_id:UUID,identity=Depends(session),format:Literal["pdf","docx"]="pdf",template:str="classic"):
     row=present(get_owned(draft_id,identity[1]),identity[1])
     if not row["approved"]:
         raise HTTPException(409,"Review and approve this draft before downloading.")
     check_approval(row)
-    pdf = render_pdf(row,format)
+    pdf = render_pdf(row,format,template)
     try:
         remote("/rest/v1/resume_downloads", identity[1], headers=HEADERS,
                body=json.dumps({"draft_id": str(draft_id), "revision": row["revision"]}).encode())

@@ -1,3 +1,4 @@
+import TemplatePicker,{useTemplate} from './TemplatePicker.jsx'
 import React,{useContext,useEffect,useState} from 'react'
 import ResumeProfile,{wordsRetained,contacts} from './ResumeProfile.jsx'
 import SkillGroups from "./SkillGroups.jsx"
@@ -9,12 +10,14 @@ const api=(import.meta.env.VITE_API_URL||'http://localhost:8000').replace(/\/$/,
 async function request(token,path,method='GET',body,signal){
   const response=await fetch(api+path,{method,signal,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
   if(!response.ok){const data=await response.json();throw new Error(typeof data.detail==='string'?data.detail:'Check the draft and try again.')}
-  return /\.(pdf|docx)$/.test(path)?response.blob():response.json()
+  return /\.(pdf|docx)$/.test(path.split('?')[0])?response.blob():response.json()
 }
 
 export default function ResumeStudio({jobId,onOpened}){
   const token=useContext(SessionToken)
   const [history,setHistory]=useState([]),[draft,setDraft]=useState(null),[working,setWorking]=useState(false)
+  const templates=useTemplate(draft,token)
+  const templateKey=templates.active?.key
   const [dirty,setDirty]=useState(false),[error,setError]=useState(''),[loading,setLoading]=useState(true)
   const [reload,setReload]=useState(0)
   const [downloadVersion,setDownloadVersion]=useState(0)
@@ -50,14 +53,14 @@ export default function ResumeStudio({jobId,onOpened}){
   const [previewUrl,setPreviewUrl]=useState(''),[previewError,setPreviewError]=useState(''),[previewAttempt,setPreviewAttempt]=useState(0)
   useEffect(()=>{
     setPreviewUrl('');setPreviewError('')
-    if(!draft?.approved)return
+    if(!draft?.approved||!templateKey)return
     const abort=new AbortController()
     let url
-    request(token,'/drafts/'+draft.id+'/preview.pdf','GET',undefined,abort.signal).then(blob=>{
+    request(token,'/drafts/'+draft.id+'/preview.pdf?template='+templateKey,'GET',undefined,abort.signal).then(blob=>{
       if(!abort.signal.aborted){url=URL.createObjectURL(blob);setPreviewUrl(url)}
     }).catch(e=>{if(!abort.signal.aborted)setPreviewError(e.message)})
     return ()=>{abort.abort();if(url)URL.revokeObjectURL(url)}
-  },[token,draft?.id,draft?.revision,draft?.approved,previewAttempt])
+  },[token,draft?.id,draft?.revision,draft?.approved,templateKey,previewAttempt])
   function change(patch){setApprovalError('');setDraft({...draft,...patch,approved:false});setDirty(true)}
   function line(index,patch){change({lines:draft.lines.map((l,i)=>i===index?{...l,...patch}:l)})}
   async function run(fn){setWorking(true);setError('');try{await fn()}catch(e){setError(e.message)}finally{setWorking(false)}}
@@ -95,7 +98,7 @@ export default function ResumeStudio({jobId,onOpened}){
     }catch(e){setApprovalError(e.message)}finally{setWorking(false);setApproving(false)}
   }
   async function download(format){
-    const blob=await request(token,'/drafts/'+draft.id+'/export.'+format,'POST')
+    const blob=await request(token,'/drafts/'+draft.id+'/export.'+format+'?template='+templateKey,'POST')
     const url=URL.createObjectURL(blob),a=document.createElement('a')
     a.href=url;a.download='Sourced-Resume.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)
     setDownloadVersion(version=>version+1)
@@ -115,11 +118,12 @@ export default function ResumeStudio({jobId,onOpened}){
     }
     return {ok:l.source && ['text','short_text','formal_text','legacy_text','legacy_skills','previous_certificate','old_certificate','skills_text','summary_text'].some(key=>l.source[key]&&wordsRetained(l.text,l.source[key]))}}
   const sections={summary:'Summary',education:'Other education entries',skills:'Skills',experience:'Experience',projects:'Projects',achievements:'Certificates','additional details':'Additional details'}
-  function sectionOf(l){return l.section||({Project:'projects',Certificate:'achievements'}[l.source?.kind])||'additional details'}
+  function sectionOf(l){return l.section||({Project:'projects',Certificate:'achievements',Experience:'experience'}[l.source?.kind])||'additional details'}
   return <><h1>Resume Studio</h1>
     {error&&<p role="alert">{error} <button disabled={working||dirty} onClick={()=>setReload(n=>n+1)}>Reload</button></p>}
     {loading?<p role="status">Opening drafts…</p>:!draft?<section className="panel"><h2>Start with a job</h2><p>Review the selected evidence in Job Match, then choose Write draft resume.</p><a href="#match" className="primary">Go to Job Match</a></section>:<>
-    <label>Saved drafts <select disabled={working||dirty} value={draft.id} onChange={e=>{const id=e.target.value;run(async()=>openDraft(await request(token,'/drafts/'+id)))}}>{history.map(h=><option key={h.id} value={h.id}>{/^experience level\s*:/i.test(h.title)?'Resume draft':h.title} · {new Date(h.created_at).toLocaleDateString()}</option>)}</select></label>
+    <label>Saved drafts <select disabled={working||dirty||templates.saving} value={draft.id} onChange={e=>{const id=e.target.value;run(async()=>openDraft(await request(token,'/drafts/'+id)))}}>{history.map(h=><option key={h.id} value={h.id}>{/^experience level\s*:/i.test(h.title)?'Resume draft':h.title} · {new Date(h.created_at).toLocaleDateString()}</option>)}</select></label>
+    <TemplatePicker key={draft.id} draft={draft} templates={templates} working={working} sectionOf={sectionOf}/>
     <section className="resume-sheet"><fieldset disabled={working}>
       <ResumeProfile draft={draft} change={change}/>
       {Object.entries(sections).map(([section,label])=>{
@@ -152,7 +156,7 @@ export default function ResumeStudio({jobId,onOpened}){
       <section className="panel resume-download-actions"><h2>Before you download</h2><p>{draft.approved?'Approved for download.':'Review each line. Source labels and verification notes stay inside Sourced.'}</p>
       <button disabled={working||!dirty} onClick={()=>run(save)}>Save draft</button>
       {approvalError&&<p role="alert">{approvalError}</p>}
-      {draft.approved?<><h3>Approved resume</h3>{previewUrl?<iframe className="resume-preview" title="Approved resume PDF" src={previewUrl}/>:previewError?<p role="alert">{previewError} <button onClick={()=>setPreviewAttempt(v=>v+1)}>Retry preview</button></p>:<button type="button" className="primary" disabled aria-busy="true"><span className="approve-spinner"/>Loading approved resume…</button>}{['pdf','docx'].map(format=><button key={format} className="primary" disabled={working} onClick={()=>run(()=>download(format))}>{format==='pdf'?'Download PDF':'Download Word (.docx)'}</button>)}</>:<button className="primary" disabled={working} aria-busy={approving} onClick={approve}>{approving?<><span className="approve-spinner"/>Approving…</>:'Approve resume'}</button>}</section></>}
+      {draft.approved?<><h3>Approved resume</h3>{!templateKey?<p role="status">{templates.error||"Loading layout…"}</p>:previewUrl?<iframe className="resume-preview" title="Approved resume PDF" src={previewUrl}/>:previewError?<p role="alert">{previewError} <button onClick={()=>setPreviewAttempt(v=>v+1)}>Retry preview</button></p>:<button type="button" className="primary" disabled aria-busy="true"><span className="approve-spinner"/>Loading approved resume…</button>}{['pdf','docx'].map(format=><button key={format} className="primary" disabled={working||templates.saving||!templateKey} onClick={()=>run(()=>download(format))}>{format==='pdf'?'Download PDF':'Download Word (.docx)'}</button>)}</>:<button className="primary" disabled={working} aria-busy={approving} onClick={approve}>{approving?<><span className="approve-spinner"/>Approving…</>:'Approve resume'}</button>}</section></>}
     {!loading&&<DownloadHistory key={downloadVersion}/>}
   </>
 }
