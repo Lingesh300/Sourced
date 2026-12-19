@@ -1,0 +1,10 @@
+[build-system]
+requires = ["setuptools>=69", "tessdata.fast-eng"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ocr-data"
+version = "1.0.0"
+
+[tool.setuptools]
+packages = ["sourced_ocr_data"]

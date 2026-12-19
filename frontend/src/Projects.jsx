@@ -1,5 +1,5 @@
 import React,{useContext,useEffect,useRef,useState} from 'react'
-import {SessionToken} from './Accounts.jsx'
+import {client,SessionToken} from './Accounts.jsx'
 
 const base=(import.meta.env.VITE_API_URL||'http://localhost:8000').replace(/\/$/,'')+'/api/v1/projects'
 async function request(token,path,options={}) {
@@ -57,6 +57,18 @@ function Proposal({row,onSaved}) {
     <p role="status">{error}</p></article>
 }
 
+async function uploadProject(token,file){
+  const mime={pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}[file.name.split('.').pop().toLowerCase()]
+  if(!mime)throw new Error('Choose a PDF or Word .docx file.')
+  const {data:{user},error:authError}=await client.auth.getUser()
+  if(authError||!user)throw new Error('Sign in to upload your project.')
+  const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+  const digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+  const {error}=await client.storage.from('project-files').upload(user.id+'/'+digest,file,{contentType:mime,upsert:false})
+  if(error && String(error.statusCode)!=='409' && !/already exists|duplicate/i.test(error.message))throw error
+  return request(token,'/from-storage',jsonPost({filename:file.name,digest}))
+}
+
 export function AddProject(){
   const token=useContext(SessionToken), input=useRef(null)
   const [url,setUrl]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[row,setRow]=useState(null)
@@ -65,7 +77,7 @@ export function AddProject(){
     if(file&&file.size>10485760){setError('Choose a file of 10 MiB or less.');return}
     setBusy(true);setRow(null)
     try {
-      const result=file?await request(token,'/from-document?'+new URLSearchParams({filename:file.name}),{method:'POST',body:file}):
+      const result=file?await uploadProject(token,file):
         await request(token,'/from-github',jsonPost({url}))
       setRow(result)
     } catch(e){setError(e.message)} finally {setBusy(false)}

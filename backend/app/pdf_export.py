@@ -9,7 +9,9 @@ from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Mm, Pt
+from docx.shared import Mm, Pt, RGBColor
+from reportlab.lib.colors import HexColor
+from .layouts import LAYOUTS
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -21,11 +23,12 @@ SECTIONS = {"summary":"SUMMARY","education":"EDUCATION","skills":"SKILLS","exper
             "projects":"PROJECTS","achievements":"CERTIFICATES","additional details":"ADDITIONAL DETAILS"}
 RIGHT = re.compile(r"\s+(?:\|\s*)?((?:https?://|www\.)\S+|[\w.-]+\.(?:app|com|dev|in|io)(?:/\S*)?|(?:(?:[A-Za-z]{3,9} )?\d{4})\s*[-–]\s*(?:Present|(?:[A-Za-z]{3,9} )?\d{4}))$",re.I)
 
-def paragraphs(name, contact, bullets):
+def paragraphs(name, contact, bullets, template="classic"):
     yield "name", name.upper(), "", ""
     if contact.strip():
         yield "contact", "", contact.strip(), ""
-    for section, heading in SECTIONS.items():
+    for section in ("summary", *LAYOUTS[template].order, "additional details"):
+        heading = SECTIONS[section]
         entries = [b for b in bullets if b.get("section")==section and b.get("state")!="INVALID" and b["text"].strip()]
         if not entries:
             continue
@@ -53,7 +56,9 @@ def paragraphs(name, contact, bullets):
                     bullet=section in {"projects","experience","achievements"}
                     yield "body","","• "+line.lstrip("• ") if bullet else line,""
 
-def render_resume_word(name, contact, bullets):
+def render_resume_word(name, contact, bullets, template="classic"):
+    layout = LAYOUTS[template]
+    accent = layout.accent[1:]
     doc=Document()
     sec=doc.sections[0]
     sec.page_height,sec.page_width=Mm(297),Mm(210)
@@ -63,18 +68,32 @@ def render_resume_word(name, contact, bullets):
     normal.font.name="Times New Roman"; normal.font.size=Pt(12)
     normal.paragraph_format.space_after=Pt(2)
     normal.paragraph_format.line_spacing=1
-    for kind,anchor,body,right in paragraphs(name,contact,bullets):
+    for kind,anchor,body,right in paragraphs(name,contact,bullets,template):
         p=doc.add_paragraph()
-        if kind in {"name","contact"}:p.alignment=WD_ALIGN_PARAGRAPH.CENTER
+        if layout.centered and kind in {"name","contact"}:p.alignment=WD_ALIGN_PARAGRAPH.CENTER
         if kind in {"heading","entry"}:p.paragraph_format.keep_with_next=True
         if kind=="heading":
-            p.paragraph_format.space_before=Pt(6)
-            border=OxmlElement("w:pBdr");bottom=OxmlElement("w:bottom")
-            for key,value in {"val":"single","sz":"4","color":"000000"}.items():bottom.set(qn("w:"+key),value)
-            border.append(bottom);p._p.get_or_add_pPr().append(border)
+            p.paragraph_format.space_before = Pt(layout.spacing)
+            properties = p._p.get_or_add_pPr()
+            if layout.divider == "band":
+                shade = OxmlElement("w:shd")
+                shade.set(qn("w:fill"), "EEF2F4")
+                properties.append(shade)
+            elif layout.divider != "none":
+                border = OxmlElement("w:pBdr")
+                bottom = OxmlElement("w:bottom")
+                values = {"val":"double" if layout.divider=="double" else "single", "sz":"4", "color":accent}
+                for key, value in values.items():
+                    bottom.set(qn("w:"+key), value)
+                border.append(bottom)
+                properties.append(border)
         if anchor:
-            run=p.add_run(anchor);run.bold=True
-            if kind=="name":run.font.size=Pt(18)
+            run = p.add_run(anchor)
+            run.bold = True
+            if kind in {"name", "heading"}:
+                run.font.color.rgb = RGBColor.from_string(accent)
+            if kind == "name":
+                run.font.size = Pt(layout.name_size)
         p.add_run(body)
         if right:
             p.paragraph_format.tab_stops.add_tab_stop(Mm(174),WD_TAB_ALIGNMENT.RIGHT)
@@ -92,16 +111,20 @@ def pdf_fonts():
                 return "ApplicantTNR","ApplicantTNRBold"
     return "Times-Roman","Times-Bold"
 
-def render_resume_pdf(name,contact,role_title,bullets):
+def render_resume_pdf(name,contact,role_title,bullets,template="classic"):
+    layout = LAYOUTS[template]
+    accent = HexColor(layout.accent)
     regular,bold=pdf_fonts()
     output=io.BytesIO()
     doc=SimpleDocTemplate(output,pagesize=A4,leftMargin=45,rightMargin=45,topMargin=34,bottomMargin=34,title=name+" - Resume")
     styles={k:ParagraphStyle(k,fontName=bold if k in {"heading","name"} else regular,
-        fontSize=18 if k=="name" else 12,leading=21 if k=="name" else 14,
-        alignment=TA_CENTER if k in {"name","contact"} else 0,spaceBefore=5 if k=="heading" else 0,
+        fontSize=layout.name_size if k=="name" else 12,leading=layout.name_size+3 if k=="name" else 14,
+        textColor=accent if k in {"name","heading"} else HexColor("#111111"),
+        backColor=HexColor("#EEF2F4") if k=="heading" and layout.divider=="band" else None,
+        alignment=TA_CENTER if layout.centered and k in {"name","contact"} else 0,spaceBefore=layout.spacing if k=="heading" else 0,
         spaceAfter=2,keepWithNext=k=="heading") for k in ["heading","name","contact","entry","body"]}
     story=[]
-    for kind,anchor,body,right in paragraphs(name,contact,bullets):
+    for kind,anchor,body,right in paragraphs(name,contact,bullets,template):
         markup=("<b>"+escape(anchor)+"</b>" if anchor and kind not in {"heading","name"} else escape(anchor))+escape(body)
         para=Paragraph(markup,styles[kind])
         if right:
@@ -111,5 +134,9 @@ def render_resume_pdf(name,contact,role_title,bullets):
                         colWidths=[width-right_width,right_width],style=TableStyle([("VALIGN",(0,0),(-1,-1),"TOP")]+[(key,(0,0),(-1,-1),0) for key in ("LEFTPADDING","RIGHTPADDING","TOPPADDING","BOTTOMPADDING")]))
             story.append(table)
         else:story.append(para)
-        if kind=="heading":story.append(HRFlowable(width="100%",thickness=.5,spaceAfter=3))
+        if kind=="heading" and layout.divider in {"line","double"}:
+            for _ in range(2 if layout.divider=="double" else 1):
+                rule = HRFlowable(width="100%", thickness=.5, color=accent, spaceAfter=2)
+                rule.keepWithNext = True
+                story.append(rule)
     doc.build(story);return output.getvalue()

@@ -141,3 +141,44 @@ body{background:radial-gradient(ellipse at 0 8%,#d8e9e0 0,transparent 44%),radia
   white-space: nowrap;
   box-shadow: 0 4px 14px #123a3026;
 }
+
+.workspace-shell { --rail: 230px; padding: 56px 0 0 var(--rail); }
+.workspace-shell[data-compact=true] { --rail: 76px; }
+.workspace-rail {
+  position: fixed; inset: 0 auto 0 0; width: var(--rail); z-index: 7;
+  padding: 22px 14px; background: #f7fcf9ed; backdrop-filter: blur(18px);
+  border-right: 1px solid #cadfd6; overflow-y: auto;
+}
+.rail-heading { display: flex; align-items: center; justify-content: space-between; margin: 0 0 34px 10px; }
+.rail-heading a { font: 600 1.65rem 'Space Grotesk',sans-serif; letter-spacing: -.06em; }
+.rail-heading span { color: #168666; }
+.rail-heading button { min-height: 36px; width: 36px; padding: 0; font-size: 1.4rem; }
+#workspace-nav { display: flex; flex-direction: column; position: static; margin: 0; gap: 6px; max-width: none; padding: 0; }
+#workspace-nav a {
+  display: flex; align-items: center; gap: 12px; padding: 14px;
+  color: #32594e; font-weight: 600; font-size: .94rem; border-radius: 14px;
+}
+#workspace-nav a:hover { background: #e0efe9; }
+#workspace-nav a[aria-current] { background: #105c50; color: white; }
+#workspace-nav svg { flex-shrink: 0; }
+.short-label, [data-compact=true] .wide-label, [data-compact=true] .rail-heading a { display: none; }
+[data-compact=true] .rail-heading { justify-content: center; margin-left: 0; }
+.history-link { display: inline-block; color: #125b4f; margin: 10px 0; text-decoration: underline; }
+.download-log li { padding: 18px 0; border-top: 1px solid #dae7e1; overflow-wrap: anywhere; }
+.download-log time { display: block; color: #526960; font-size: .9rem; }
+@media(max-width: 900px) {
+  .workspace-shell, .workspace-shell[data-compact=true] { padding: 50px 0 calc(68px + env(safe-area-inset-bottom)); }
+  .workspace-rail {
+    inset: auto 0 0; width: 100%; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border: 0; border-top: 1px solid #cadfd6;
+  }
+  .rail-heading, [data-compact=true] .rail-heading, .wide-label { display: none; }
+  .short-label { display: block; }
+  #workspace-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
+  #workspace-nav a { flex-direction: column; gap: 4px; padding: 8px 0; font-size: .7rem; }
+  .workspace-shell main { padding-inline: 0; }
+  .workspace-shell .dashboard-cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .dashboard-card.panel { padding: 14px; }
+  .dashboard-card h2 { font-size: 1rem; overflow-wrap: anywhere; }
+  html { scroll-padding-bottom: 90px; }
+}
