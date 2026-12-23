@@ -5,7 +5,8 @@ import re
 from pathlib import PurePath
 from uuid import UUID, uuid4
 from typing import Literal
-from .layouts import LAYOUTS, catalog
+from .layouts import catalog, resolve_layout
+from .custom_templates import router as custom_router, check_access
 from .pdf_export import render_resume_pdf,render_resume_word
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -20,6 +21,7 @@ from .documents import remote, session
 from .jobs import HEADERS, all_rows, owned,matches
 
 router = APIRouter(prefix="/api/v1")
+router.include_router(custom_router)
 TABLE = "/rest/v1/resume_drafts"
 
 
@@ -406,7 +408,9 @@ def templates():
 
 
 def render_pdf(row,format="pdf",template="classic"):
-    if template not in LAYOUTS:
+    try:
+        resolve_layout(template)
+    except ValueError:
         raise HTTPException(422, "Choose a supported resume template.")
     bullets = []
     def education_order(line):
@@ -427,6 +431,7 @@ def render_pdf(row,format="pdf",template="classic"):
 
 @router.get("/drafts/{draft_id}/preview.pdf")
 def preview(draft_id:UUID,identity=Depends(session),template:str="classic"):
+    check_access(identity, template)
     row=present(get_owned(draft_id,identity[1]),identity[1])
     if not row["approved"]:
         raise HTTPException(409,"Approve the draft to preview it.")
@@ -436,6 +441,7 @@ def preview(draft_id:UUID,identity=Depends(session),template:str="classic"):
 @router.get("/drafts/{draft_id}/export.pdf")
 @router.post("/drafts/{draft_id}/export.{format}")
 def export(draft_id:UUID,identity=Depends(session),format:Literal["pdf","docx"]="pdf",template:str="classic"):
+    check_access(identity, template)
     row=present(get_owned(draft_id,identity[1]),identity[1])
     if not row["approved"]:
         raise HTTPException(409,"Review and approve this draft before downloading.")

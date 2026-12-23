@@ -38,3 +38,19 @@ LAYOUTS = {
 
 def catalog():
     return [{"key": key, **asdict(layout)} for key, layout in LAYOUTS.items()]
+
+
+def resolve_layout(key):
+    import re
+    if key in LAYOUTS:
+        return LAYOUTS[key]
+    match = re.fullmatch(r'ref1_([01])(1[6-9]|2[0-4])([ldbn])_([a-f0-9]{6})_([0-4]{2,5})',key)
+    if not match:
+        raise ValueError
+    centered, size, divider, ink, indices = match.groups()
+    if len(set(indices))!=len(indices):
+        raise ValueError
+    order = tuple(ACADEMIC[int(i)] for i in indices)
+    order += tuple(item for item in ACADEMIC if item not in order)
+    return Layout("My template", "#"+ink, centered=='1',
+                  dict(l='line',d='double',b='band',n='none')[divider], int(size),6,order)

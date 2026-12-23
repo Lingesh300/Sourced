@@ -43,3 +43,13 @@
   .layout-stage { padding: 10px; }
   .layout-paper { min-height: 300px; max-height: 410px; }
 }
+.reference-upload { border-top: 1px solid #c9dbd5; margin-top: 16px; padding-top: 16px; }
+.reference-upload label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-weight: 600; }
+.reference-upload input[type=file] { width: min(100%, 320px); min-width: 0; padding: 6px; font-size: .9rem; }
+.reference-upload input::file-selector-button { border: 0; border-radius: 20px; background: #dff4e9; color: #104e44; padding: 10px 16px; margin-right: 12px; cursor: pointer; }
+.reference-upload p { font-size: .9rem; max-width: 70ch; }
+.template-picker [role=alert] { color: #942b22; }
+.reference-review { padding: 4px 4px 16px; }
+.reference-review h3 { margin: 0; }
+.reference-review p { text-align: left; margin: 8px 0; }
+.reference-review > div { display: flex; flex-wrap: wrap; gap: 12px; }
