@@ -11,7 +11,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 from reportlab.lib.colors import HexColor
-from .layouts import LAYOUTS
+from .layouts import resolve_layout
 from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -27,7 +27,7 @@ def paragraphs(name, contact, bullets, template="classic"):
     yield "name", name.upper(), "", ""
     if contact.strip():
         yield "contact", "", contact.strip(), ""
-    for section in ("summary", *LAYOUTS[template].order, "additional details"):
+    for section in ("summary", *resolve_layout(template).order, "additional details"):
         heading = SECTIONS[section]
         entries = [b for b in bullets if b.get("section")==section and b.get("state")!="INVALID" and b["text"].strip()]
         if not entries:
@@ -57,7 +57,7 @@ def paragraphs(name, contact, bullets, template="classic"):
                     yield "body","","• "+line.lstrip("• ") if bullet else line,""
 
 def render_resume_word(name, contact, bullets, template="classic"):
-    layout = LAYOUTS[template]
+    layout = resolve_layout(template)
     accent = layout.accent[1:]
     doc=Document()
     sec=doc.sections[0]
@@ -112,7 +112,7 @@ def pdf_fonts():
     return "Times-Roman","Times-Bold"
 
 def render_resume_pdf(name,contact,role_title,bullets,template="classic"):
-    layout = LAYOUTS[template]
+    layout = resolve_layout(template)
     accent = HexColor(layout.accent)
     regular,bold=pdf_fonts()
     output=io.BytesIO()

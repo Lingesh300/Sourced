@@ -1,0 +1,12 @@
+.interview { margin-block: 20px; display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; overflow-wrap: anywhere; }
+.interview :is(header,footer,.practice-tools,.cloud-review) { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:12px; }
+.interview :is(h2,h3,p) { margin: 4px 0; }
+.interview :is(p,small) { color:#415f56; }
+.interview .practice-tools label,.interview .cloud-review label { flex:1 1 260px; min-width:0; }
+.interview :is(select,textarea,progress) { display:block; width:100%; min-width:0; margin-top:6px; }
+.interview progress { height:7px; accent-color:#125c52; }
+.interview .practice-prompt { background:#edf7f3; border-left:4px solid #146357; border-radius:8px; padding:18px; }
+.interview .practice-prompt p { margin:8px 0 14px; }
+.interview .cloud-review input { width:auto; margin-right:8px; }
+.interview summary { color:#125c52; font-weight:600; cursor:pointer; }
+.interview [role=alert] { color:#902b24; }

@@ -11,12 +11,14 @@ from .projects import router as project_router
 from .jobs import router as job_router
 from .resume import router as resume_router
 
+from .interview import router as interview_router
 app = FastAPI(title="Sourced", version="0.1.0")
 app.include_router(document_router)
 app.include_router(intake_router)
 app.include_router(project_router)
 app.include_router(job_router)
 app.include_router(resume_router)
+app.include_router(interview_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")],

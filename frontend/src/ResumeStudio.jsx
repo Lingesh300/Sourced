@@ -1,3 +1,4 @@
+import Interview from "./Interview.jsx"
 import TemplatePicker,{useTemplate} from './TemplatePicker.jsx'
 import React,{useContext,useEffect,useState} from 'react'
 import ResumeProfile,{wordsRetained,contacts} from './ResumeProfile.jsx'
@@ -17,7 +18,7 @@ export default function ResumeStudio({jobId,onOpened}){
   const token=useContext(SessionToken)
   const [history,setHistory]=useState([]),[draft,setDraft]=useState(null),[working,setWorking]=useState(false)
   const templates=useTemplate(draft,token)
-  const templateKey=templates.active?.key
+  const templateKey=templates.active?.blocked?null:templates.active?.key
   const [dirty,setDirty]=useState(false),[error,setError]=useState(''),[loading,setLoading]=useState(true)
   const [reload,setReload]=useState(0)
   const [downloadVersion,setDownloadVersion]=useState(0)
@@ -157,6 +158,7 @@ export default function ResumeStudio({jobId,onOpened}){
       <button disabled={working||!dirty} onClick={()=>run(save)}>Save draft</button>
       {approvalError&&<p role="alert">{approvalError}</p>}
       {draft.approved?<><h3>Approved resume</h3>{!templateKey?<p role="status">{templates.error||"Loading layout…"}</p>:previewUrl?<iframe className="resume-preview" title="Approved resume PDF" src={previewUrl}/>:previewError?<p role="alert">{previewError} <button onClick={()=>setPreviewAttempt(v=>v+1)}>Retry preview</button></p>:<button type="button" className="primary" disabled aria-busy="true"><span className="approve-spinner"/>Loading approved resume…</button>}{['pdf','docx'].map(format=><button key={format} className="primary" disabled={working||templates.saving||!templateKey} onClick={()=>run(()=>download(format))}>{format==='pdf'?'Download PDF':'Download Word (.docx)'}</button>)}</>:<button className="primary" disabled={working} aria-busy={approving} onClick={approve}>{approving?<><span className="approve-spinner"/>Approving…</>:'Approve resume'}</button>}</section></>}
+    {!loading&&draft?.approved&&<Interview key={draft.id+"-"+draft.revision} draft={draft} token={token} request={request}/>}
     {!loading&&<DownloadHistory key={downloadVersion}/>}
   </>
 }

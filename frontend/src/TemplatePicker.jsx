@@ -2,6 +2,17 @@ import React,{useEffect,useState} from 'react'
 import {client} from './Accounts.jsx'
 import './templates.css'
 
+const endpoint=(import.meta.env.VITE_API_URL||'http://localhost:8000').replace(/\/$/,'')+'/api/v1/resume-templates'
+
+async function customRequest(token,signal,file,key=''){
+  const response=await fetch(endpoint+'/custom'+(key?'?key='+encodeURIComponent(key):''),{
+    method:file?'POST':'GET',headers:{Authorization:'Bearer '+token},body:file,signal
+  })
+  const result=await response.json()
+  if(!response.ok)throw new Error(typeof result.detail==='string'?result.detail:'Could not read the layout.')
+  return result
+}
+
 const labels = {
   summary:'Summary', education:'Education', skills:'Skills', experience:'Experience',
   projects:'Projects', achievements:'Certificates', 'additional details':'Additional details'
@@ -17,6 +28,7 @@ export function useTemplate(draft,token){
   const [saving,setSaving]=useState(false)
   const [error,setError]=useState('')
   const [retry,setRetry]=useState(0)
+  const [allowed,setAllowed]=useState(false)
   const id=draft?.id
   const active=selection?.id===id ? selection?.layout : null
 
@@ -26,8 +38,7 @@ export function useTemplate(draft,token){
     setSelection(null)
     setError('')
     async function load(){
-      const base=(import.meta.env.VITE_API_URL||'http://localhost:8000').replace(/\/$/,'')
-      const response=await fetch(base+'/api/v1/resume-templates',{signal:abort.signal})
+      const response=await fetch(endpoint,{signal:abort.signal})
       if(!response.ok)throw new Error()
       const list=await response.json()
       const preferences=client.from('resume_preferences')
@@ -40,8 +51,23 @@ export function useTemplate(draft,token){
         .eq('draft_id',id).abortSignal(abort.signal).maybeSingle()
       if(error)throw error
       if(abort.signal.aborted)return
-      const layout=list.find(item=>item.key===(data?.template_key||'classic'))
-      if(!layout)throw new Error()
+      const key=data?.template_key||'classic'
+      const saved=list.find(item=>item.key===key)
+      let access
+      try{
+        access=await customRequest(token,abort.signal,null,saved?'':key)
+      }catch(e){
+        if(!saved&&key.startsWith('ref1_')&&!abort.signal.aborted){
+          setError('Saved layout unavailable. Retry or choose a built-in layout.')
+          setLayouts(list)
+          setSelection({id,layout:{key,title:'Unavailable',blocked:true}})
+          return
+        }
+      }
+      if(abort.signal.aborted)return
+      setAllowed(Boolean(access?.allowed))
+      const layout=saved||access?.layout||{key,title:'Unavailable',blocked:true}
+      if(layout.blocked)setError('Choose a built-in layout to resume downloads.')
       setLayouts(list)
       setSelection({id,layout})
     }
@@ -59,11 +85,12 @@ export function useTemplate(draft,token){
       const {error}=await client.from('resume_preferences').upsert({draft_id:id,template_key:layout.key})
       if(error)throw error
       setSelection({id,layout})
+      return true
     }catch{
       setError('Could not save this layout. Your previous choice is still selected.')
     }finally{setSaving(false)}
   }
-  return {layouts,active,saving,select,error,reload:()=>setRetry(n=>n+1)}
+  return {layouts,active,saving,select,error,allowed,read:(file,signal)=>customRequest(token,signal,file),reload:()=>setRetry(n=>n+1)}
 }
 
 function paperStyle(layout){
@@ -110,6 +137,32 @@ function DraftPreview({draft,layout,sectionOf}){
 export default function TemplatePicker({draft,templates,working,sectionOf}){
   const {layouts,active,select,error,saving,reload}=templates
   const [expanded,setExpanded]=useState(false)
+  const [candidate,setCandidate]=useState(null)
+  const [reading,setReading]=useState(false)
+  const [problem,setProblem]=useState('')
+  const controller=React.useRef(null)
+  useEffect(()=>()=>controller.current?.abort(),[])
+  async function inspect(event){
+    const file=event.target.files[0]
+    event.target.value=''
+    if(!file)return
+    setProblem('')
+    setCandidate(null)
+    if(!/\.(docx|pdf)$/i.test(file.name)||file.size>3145728||!file.size){
+      setProblem('Choose a non-empty PDF or DOCX up to 3 MB.')
+      return
+    }
+    controller.current=new AbortController()
+    setReading(true)
+    setExpanded(true)
+    try{
+      setCandidate(await templates.read(file,controller.current.signal))
+    }catch(e){
+      if(e.name!=='AbortError')setProblem(e.message||'Could not read this file.')
+    }finally{setReading(false)}
+  }
+  const busy=working||saving||reading
+  const preview=candidate||(active?.blocked?null:active)
   if(!active)return <section className="panel" role="status">
     {error?<>{error} <button onClick={reload}>Retry</button></>:'Loading templates…'}
   </section>
@@ -117,24 +170,44 @@ export default function TemplatePicker({draft,templates,working,sectionOf}){
     <header><div><h2>Resume template</h2>
       <p role="status">{saving?'Saving layout…':active.title}</p></div>
       <div>
-        <button disabled={working||saving} onClick={()=>select(choose(layouts.filter(item=>item.key!==active.key)))}>Shuffle</button>
-        <button className="primary" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+        <button disabled={busy||!!candidate} onClick={()=>select(choose(layouts.filter(item=>item.key!==active.key)))}>Shuffle</button>
+        <button className="primary" disabled={reading||!!candidate} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
           {expanded?'Close preview':'Choose template'}
         </button>
       </div>
     </header>
-    {error&&<p role="alert">{error}</p>}
+    {error&&<p role="alert">{error} {active.blocked&&<button onClick={reload}>Retry</button>}</p>}
+    {templates.allowed&&<div className="reference-upload">
+      <label>Use your own template
+        <input type="file" accept=".pdf,.docx" disabled={busy||!!candidate} onChange={inspect}/>
+      </label>
+      <p>Text-based PDF or Word, up to 3 MB. Sourced reads the layout on the server and discards the file. Your draft text stays the same.</p>
+      {reading&&<p role="status">Reading your layout…</p>}
+      {problem&&<p role="alert">{problem}</p>}
+    </div>}
     {expanded&&<div className="layout-browser">
       <div className="layout-options" role="group" aria-label="Resume templates">
         {layouts.map(item=><button type="button" key={item.key} aria-pressed={item.key===active.key}
-          disabled={working||saving} onClick={()=>select(item)}>
+          disabled={busy||!!candidate} onClick={()=>select(item)}>
           <Swatch layout={item}/>{item.title}
         </button>)}
       </div>
-      <div className="layout-stage">
-        <DraftPreview draft={draft} layout={active} sectionOf={sectionOf}/>
+      {preview&&<div className="layout-stage">
+        {candidate&&<div className="reference-review">
+          <h3>Preview your template</h3>
+          <p>Single-column approximation. Summary stays first. Missing sections follow the detected headings.</p>
+          <p>{candidate.order.slice(0,candidate.key.split('_').pop().length).map(k=>labels[k]).join(' → ')}</p>
+          <div>
+            <button className="primary" disabled={busy} onClick={async()=>{
+              if(candidate.key===active.key||await select(candidate))setCandidate(null)
+            }}>Apply layout</button>
+            <button disabled={busy} onClick={()=>setCandidate(null)}>Cancel</button>
+          </div>
+          <p>Downloads use your saved layout until you apply this one.</p>
+        </div>}
+        <DraftPreview draft={draft} layout={preview} sectionOf={sectionOf}/>
         <p>Layout preview · Approve your resume to see the final PDF.</p>
-      </div>
+      </div>}
     </div>}
   </section>
 }
