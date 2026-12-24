@@ -18,6 +18,8 @@ app.include_router(intake_router)
 app.include_router(project_router)
 app.include_router(job_router)
 app.include_router(resume_router)
+from .membership import router as membership_router
+app.include_router(membership_router)
 app.include_router(interview_router)
 app.add_middleware(
     CORSMiddleware,

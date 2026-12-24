@@ -1,0 +1,14 @@
+plugins { id 'com.android.application' version '8.13.2' }
+
+android {
+    namespace 'app.sourcedres.mobile'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.sourcedres.mobile'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '2.0.0-beta1'
+    }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4' }

@@ -10,3 +10,4 @@
 .interview .cloud-review input { width:auto; margin-right:8px; }
 .interview summary { color:#125c52; font-weight:600; cursor:pointer; }
 .interview [role=alert] { color:#902b24; }
+.practice-notes {display:grid;gap:10px}.practice-notes article {border-top:1px solid #b6d4cc;padding-block:16px}.practice-notes article button {margin:8px 12px 0 0}.interview details[open] summary{margin-bottom:12px}
