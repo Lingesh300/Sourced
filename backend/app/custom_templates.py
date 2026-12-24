@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from .documents import session
+from .membership import active
 from .layouts import LAYOUTS, resolve_layout
 
 router = APIRouter(prefix="/resume-templates")
@@ -16,7 +17,7 @@ MAX_BYTES = 3*1024*1024
 
 
 def permitted(identity):
-    return bool(identity[0]) and str(identity[0]) in os.getenv("TEMPLATE_BETA_USERS","").split(",")
+    return (bool(identity[0]) and str(identity[0]) in os.getenv("TEMPLATE_BETA_USERS","").split(",")) or active(identity)
 
 
 def check_access(identity, key):
@@ -54,7 +55,7 @@ def read_layout(data):
 
 @router.post("/custom")
 async def upload(request: Request, response: Response, identity=Depends(session)):
-    check_access(identity, "custom")
+    await run_in_threadpool(check_access,identity, "custom")
     response.headers["Cache-Control"]="private, no-store"
     data = bytearray()
     async for chunk in request.stream():
