@@ -15,6 +15,7 @@ from fastapi import HTTPException
 
 from .intake import reader_lock
 from .reading import read_certificate
+from .skills import normalize_frameworks
 
 TOOLS = ("React","Next.js","JavaScript","TypeScript","Python","Java","C++","C#","FastAPI","Spring Boot",
          "PostgreSQL","Supabase","Docker","Node.js","Tailwind CSS","HTML","CSS","Flask","Django","SQLite")
@@ -53,6 +54,7 @@ def propose(text, suggested_title, extra_tools=(), *, repository=False):
     title = labelled("project title|project name|title") or suggested_title
     if not repository and not labelled("project title|project name|title") and lines and len(lines[0])<=120:
         title = lines[0]
+    text = normalize_frameworks(text)
     tools = [tool for tool in TOOLS if re.search(r"(?<![\w])"+re.escape(tool)+r"(?![\w])",text,re.I)]
     return {"title":title[:200],"tools":list(dict.fromkeys([*tools,*extra_tools]))[:40],
             "dates":"" if repository else labelled("project dates|dates|duration|project period"),

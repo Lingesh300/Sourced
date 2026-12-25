@@ -26,7 +26,7 @@ def all_rows(path,token):
 
 def matches(job,token):
     projects=all_rows("/rest/v1/projects?state=eq.confirmed&select=id,details,extracted,tier",token)
-    certs=all_rows("/rest/v1/documents?select=id,filename,category,excerpt,state",token)
+    certs=all_rows("/rest/v1/documents?select=id,filename,category,excerpt,method,state",token)
     title, requirements, mode = analyse(job["description"])
     job = {**job, "title":title, "requirements": requirements, "analysis_mode": mode}
     rows=rank(requirements,projects,[c for c in certs if c["state"] in ("confirmed","ready")])

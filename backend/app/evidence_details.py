@@ -1,10 +1,11 @@
 import re
 from pathlib import PurePath
+from .skills import evidence_text
 from .experience import experience_details,experience_text,is_experience
 
 def document_source(row):
     label = PurePath(row["filename"]).stem
-    excerpt = " ".join((row.get("excerpt") or "").split())
+    excerpt = " ".join(evidence_text(row).split())
     text = (row.get("category") or "Document") + " certificate"
     if excerpt:
         text += " — " + excerpt
