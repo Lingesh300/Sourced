@@ -1,3 +1,4 @@
+import StudyGuide from './StudyGuide.jsx'
 import React,{useContext,useEffect,useState} from 'react'
 import {SessionToken} from './Accounts.jsx'
 const endpoint=(import.meta.env.VITE_API_URL||'http://localhost:8000').replace(/\/$/,'')+'/api/v1/jobs'
@@ -38,6 +39,7 @@ export default function JobMatch({onDraft}){
     {job&&<><section className="panel"><h2>{job.title}</h2><details><summary>Your job description</summary><p className="posting">{job.description}</p></details>
       <p>{job.analysis_mode==='model'?'Model-assisted requirement extraction':'Keyword-based requirement extraction'}</p>
       {job.requirements.length?<ul>{job.requirements.map(r=><li key={r.name}>{r.name} · {r.priority}</li>)}</ul>:<p>No requirements were recognized. Add specific skill names to the posting and try again.</p>}</section>
+      <StudyGuide key={job.id} view={view}/>
       <section className="panel"><h2>{rows.length} matching records</h2><p>{kept.length} selected for your resume</p>
       {!!view.pending_certificates?.length&&<aside className="panel"><strong>Matching certificates awaiting review</strong>
         <ul>{view.pending_certificates.map(c=><li key={c.id}>{c.title}</li>)}</ul><a href="#evidence">Review certificates</a></aside>}
@@ -49,4 +51,3 @@ export default function JobMatch({onDraft}){
       {!!view.gaps.length&&<section className="panel"><h2>Evidence gaps</h2>{view.gaps.map(g=><p key={g.name}><strong>{g.name}</strong> · {g.status}<br/>{g.direction}</p>)}</section>}</>}
   </>
 }
-

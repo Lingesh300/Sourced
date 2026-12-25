@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter,Depends,HTTPException
 from pydantic import BaseModel,Field
 from .documents import remote,session
+from .study import drill
 from .job_analysis import analyse,rank
 
 router=APIRouter(prefix="/api/v1/jobs")
@@ -36,9 +37,11 @@ def matches(job,token):
     proven={skill for r in rows if r['kind']=='Project' for skill in r['skills']}
     supported={skill for r in rows for skill in r['skills']}
     gaps=[dict(name=q['name'],status="Certificate support only" if q['name'] in supported else ("Certificate awaiting review" if q["name"] in pending_skills else "Not evidenced"),
-               direction="Build a small example using "+q['name']+" and add the project as evidence.")
+               direction=("Check the pending certificate in My Library before adding new evidence."
+                          if q['name'] in pending_skills and q['name'] not in supported
+                          else drill(q['name'])['study']))
           for q in job['requirements'] if q['name'] not in proven]
-    return dict(job=job,has_experience=any(c.get("category")=="Experience" and c["state"] in ("ready","confirmed") for c in certs),matches=rows,gaps=gaps,pending_certificates=pending)
+    return dict(job=job,drills={q['name']:drill(q['name']) for q in requirements},has_experience=any(c.get("category")=="Experience" and c["state"] in ("ready","confirmed") for c in certs),matches=rows,gaps=gaps,pending_certificates=pending)
 
 class Posting(BaseModel):
     description:str=Field(min_length=10,max_length=20000)
@@ -83,4 +86,3 @@ def selection(job_id:UUID,body:Choice,identity=Depends(session)):
     if not updated:raise HTTPException(409,"Selection changed in another tab. Reopen the saved job and try again.")
     view["job"]=updated[0]
     return view
-

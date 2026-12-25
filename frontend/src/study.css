@@ -1,0 +1,8 @@
+.study-guide{overflow-wrap:anywhere;margin-block:18px}
+.study-guide small{color:#176459;font-weight:600}
+.study-guide h2{margin-top:8px}
+.study-topics,.study-guide form{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.study-guide form input{flex:1 1 220px;min-width:0}
+.study-guide article{padding:16px 18px;margin:14px 0;background:#eef7f3;border-radius:14px;border-inline-start:4px solid #176459}
+.study-guide article p{white-space:pre-line;line-height:1.65;margin:8px 0 0}
+.study-guide button,.interview .study-topics button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
