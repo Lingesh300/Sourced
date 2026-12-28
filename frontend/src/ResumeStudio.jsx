@@ -3,7 +3,7 @@ import Interview from "./Interview.jsx"
 import TemplatePicker,{useTemplate} from './TemplatePicker.jsx'
 import React,{useContext,useEffect,useState} from 'react'
 import ResumeProfile,{wordsRetained,contacts} from './ResumeProfile.jsx'
-import SkillGroups from "./SkillGroups.jsx"
+import SkillGroups, {keyOf} from "./SkillGroups.jsx"
 import ExperienceFields,{emptyRole} from './ExperienceFields.jsx'
 import ResumeEntry from './ResumeEntry.jsx'
 import {SessionToken,client} from './Accounts.jsx'
@@ -114,7 +114,7 @@ export default function ResumeStudio({jobId,onOpened}){
     const section=sectionOf(l), {list,prose}=claimParts(l.text,section)
     if(l.source?.skill_sources && list!==null){
       const skills=list.split(',').map(s=>s.trim()).filter(Boolean)
-      const missing=skills.filter(s=>!Object.hasOwn(l.source.skill_sources,s.toLowerCase()))
+      const missing=skills.filter(s=>!Object.hasOwn(l.source.skill_sources,keyOf(s)))
       const wording=section==='projects'&&!wordsRetained(prose,claimParts(l.source.formal_text,'projects').prose)
       return {skills,missing,wording,ok:skills.length>0&&!missing.length&&!wording}
     }
@@ -146,7 +146,7 @@ export default function ResumeStudio({jobId,onOpened}){
           change({lines:draft.lines.filter(v=>v!==other).map(v=>v===l?merged:v)})
         }}><option value="">Choose a letter to combine</option>{rows.filter(({l:other})=>other!==l&&other.experience&&other.source_id).map(({l:other})=><option key={other.id} value={other.id}>{other.source?.label||other.text}</option>)}</select></label>}
         {section==='projects'&&<label>Project dates<input maxLength={60} value={l.project_date||''} placeholder="e.g. Jan 2025 - Jun 2025" onChange={e=>line(i,{project_date:e.target.value,section:'projects'})}/></label>}
-        {l.source&&<details><summary>{l.source.kind} · {l.source.label}</summary><p>{l.source.formal_text||l.source.short_text}</p>{proof.skills&&<ul>{proof.skills.filter(s=>Object.hasOwn(l.source.skill_sources,s.toLowerCase())).map((s,index)=><li key={index}>{s} · {l.source.skill_sources[s.toLowerCase()]}</li>)}</ul>}<button type="button" onClick={()=>run(async()=>{
+        {l.source&&<details><summary>{l.source.kind} · {l.source.label}</summary><p>{l.source.formal_text||l.source.short_text}</p>{proof.skills&&<ul>{proof.skills.filter(s=>Object.hasOwn(l.source.skill_sources,keyOf(s))).map((s,index)=><li key={index}>{s} · {l.source.skill_sources[keyOf(s)]}</li>)}</ul>}<button type="button" onClick={()=>run(async()=>{
           const path=l.source.kind==='Project'?'/projects/'+l.source_id+'/source':'/documents/'+l.source_id+'/download?attachment=false'
           location.assign((await request(token,path)).url)
         })}>Open source</button>{l.related_sources?.map(doc=><button key={doc.id} onClick={()=>run(async()=>location.assign((await request(token,'/documents/'+doc.id+'/download?attachment=false')).url))}>View {doc.label}</button>)}</details>}

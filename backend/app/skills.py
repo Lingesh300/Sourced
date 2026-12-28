@@ -7,7 +7,7 @@ CATEGORIES = {
     "Backend & databases": "Spring Boot|PostgreSQL|MySQL|MongoDB|SQLite|Supabase|Node.js|Django|Flask|FastAPI",
     "Developer tools": "Git|GitHub|Docker|Maven|Postman|IntelliJ IDEA",
 }
-ALIASES = {"html5":"html","css3":"css","postgres":"postgresql","js":"javascript","react.js":"react"}
+ALIASES = {"springboot":"spring boot","spring-boot":"spring boot","html5":"html","css3":"css","postgres":"postgresql","js":"javascript","react.js":"react"}
 def skill_key(value):
     value = re.sub(r"\s*\((?:basics?|beginner|intermediate|advanced)\)\s*$", "", value, flags=re.I)
     key = " ".join(value.lower().split())
@@ -15,8 +15,20 @@ def skill_key(value):
 
 GROUP = {skill_key(s): label for label,items in CATEGORIES.items() for s in items.split("|")}
 
-def add_document_skills(catalog, row):
+def evidence_text(row):
+    # Preserve the raw scan for review. Repair only a known OCR token in derived text.
     text = row.get("excerpt") or ""
+    if row.get("method") in ("OCR", "Text + OCR"):
+        text = re.sub(r"(?<![\w+#])HTMLS5(?![\w+#])", "HTML5", text, flags=re.I)
+    return text
+
+
+def normalize_frameworks(text):
+    return re.sub(r"(?<![\w+#])spring(?:\s+|-)?boot(?![\w+#])", "Spring Boot", text, flags=re.I)
+
+
+def add_document_skills(catalog, row):
+    text = normalize_frameworks(evidence_text(row))
     for name in [*GROUP,*ALIASES]:
         if re.search(r"(?<![\w+#])"+re.escape(name)+r"(?![\w+#])",text,re.I):
             catalog.setdefault(skill_key(name),row["filename"])

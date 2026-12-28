@@ -1,9 +1,9 @@
 import React,{useState} from 'react'
 
-const aliases={html5:'html',css3:'css',postgres:'postgresql',js:'javascript','react.js':'react'}
-function keyOf(name){
+const aliases={springboot:'spring boot','spring-boot':'spring boot',html5:'html',css3:'css',postgres:'postgresql',js:'javascript','react.js':'react'}
+export function keyOf(name){
   const key=name.toLowerCase().replace(/\s*\((basics?|beginner|intermediate|advanced)\)\s*$/,'').trim().replace(/\s+/g,' ')
-  return aliases[key]||key
+  return Object.hasOwn(aliases,key)?aliases[key]:key
 }
 function parts(row){
   const i=row.text.indexOf(':')

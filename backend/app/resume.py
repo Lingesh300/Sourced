@@ -32,14 +32,14 @@ def facts(token, kept, catalog=None):
     projects = all_rows("/rest/v1/projects?state=eq.confirmed&select=id,source_name,details,extracted,source_excerpt,source_type,source_key",token)
     for row in projects:
         original, edited = row["extracted"], row["details"]
-        proof = {name.casefold(): "Project document" for name in clean_tools(original.get("tools", []))}
+        proof = {skill_key(name): "Project document" for name in clean_tools(original.get("tools", []))}
         if row.get("source_type") == "github":
             proof = dict.fromkeys(proof, "Repository README")
             metadata = (row.get("source_excerpt") or "").splitlines()[1:3]
             for prefix, label, line in zip(("Languages: ", "Dependencies: "), ("GitHub languages", "Repository dependencies"), metadata):
                 if line.startswith(prefix):
-                    proof.update({name.casefold(): label for name in clean_tools(line[len(prefix):].split(","))})
-            proof.update({name.casefold(): origin for name, origin in original.get("skill_sources", {}).items()})
+                    proof.update({skill_key(name): label for name in clean_tools(line[len(prefix):].split(","))})
+            proof.update({skill_key(name): origin for name, origin in original.get("skill_sources", {}).items()})
         if row.get("source_type")=="github":
             repo=(row.get("source_key") or row["source_name"]).lower()
             owner,slash,slug=repo.partition("/")
@@ -64,7 +64,7 @@ def facts(token, kept, catalog=None):
         sources[row["id"]] = {"kind":"Project","label":title,"text":" · ".join(parts),
                               "short_text":title + (" — " + ", ".join(tools) if tools else "")}
         sources[row["id"]]["skill_sources"] = proof
-        names=[name for name in clean_tools(edited.get("tools",[])) if name.casefold() in proof]
+        names=[name for name in clean_tools(edited.get("tools",[])) if skill_key(name) in proof]
         display = re.sub(r"[-_]+"," ",title).strip()
         details = [display]
         excerpt = row.get("source_excerpt") or ""
@@ -133,7 +133,7 @@ def facts(token, kept, catalog=None):
     for project_id in sources.keys() & kept_families.keys():
         local=sources[project_id]["skill_sources"]
         sources[project_id]["skill_sources"]={**families[kept_families[project_id]],**local}
-    docs = all_rows("/rest/v1/documents?state=in.(ready,confirmed)&select=id,filename,category,excerpt,reason",token)
+    docs = all_rows("/rest/v1/documents?state=in.(ready,confirmed)&select=id,filename,category,excerpt,method,reason",token)
     for row in docs:
         if catalog is not None: add_document_skills(catalog,row)
         if row["id"] not in kept:
@@ -167,7 +167,7 @@ def project_support(text, section, src):
     skills, prose = project_claim(text, section)
     if skills is None:
         return None
-    items = [s.strip().casefold() for s in skills.split(",") if s.strip()]
+    items = [skill_key(s) for s in skills.split(",") if s.strip()]
     if not items or any(s not in src["skill_sources"] for s in items):
         return False
     return section == "skills" or supports_edit(prose, project_claim(src["formal_text"], "projects")[1])
@@ -223,7 +223,7 @@ def create(job_id:UUID, identity=Depends(session)):
     if job.get("revision")==0:
         job=matches(job,token)["job"]
     kept = list(dict.fromkeys(job["kept"]))
-    documents=all_rows("/rest/v1/documents?state=in.(ready,confirmed)&select=id,filename,category,excerpt,reason",token)
+    documents=all_rows("/rest/v1/documents?state=in.(ready,confirmed)&select=id,filename,category,excerpt,method,reason",token)
     roles=[r for r in documents if is_experience(r)]
     kept=list(dict.fromkeys([*kept,*(r["id"] for r in roles)]))
     if not kept:

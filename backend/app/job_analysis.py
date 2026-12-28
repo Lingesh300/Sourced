@@ -2,6 +2,7 @@
 import re
 
 from .project_reader import TOOLS
+from .skills import evidence_text, normalize_frameworks, skill_key
 
 SKILLS = tuple(dict.fromkeys((*TOOLS,"SQL","REST","Git","Linux","Kubernetes","AWS","Azure","Excel","Power BI",
                              "Tableau","Machine learning","Communication","Leadership","Teamwork","Go","Rust",
@@ -10,6 +11,8 @@ ALIASES={"Generative AI":("GenAI","Gen AI","Generative Artificial Intelligence")
          "REST":("RESTful",),"Node.js":("NodeJS",),"Kubernetes":("K8s",),"Go":("Golang",)}
 
 def mentions(text,skill):
+    if skill == "Spring Boot":
+        text = normalize_frameworks(text)
     names=(skill,*ALIASES.get(skill,()))
     return any(re.search(r"(?<![\w+#])"+re.escape(n)+r"(?![\w+#])",text,re.I) for n in names)
 
@@ -32,12 +35,13 @@ def rank(requirements,projects,certificates):
     for p in projects:
         original=p['extracted']
         # Use source-derived tools that the owner retained. Personal edits do not establish skills.
-        tools=set(original.get('tools',[])).intersection(p['details'].get('tools',[]))
+        retained = {skill_key(t) for t in p['details'].get('tools', [])}
+        tools = {t for t in original.get('tools', []) if skill_key(t) in retained}
         records.append((p['id'],p['details']['title'],'Project',p['tier'],0," ".join(sorted(tools))))
     for c in certificates:
         category=c.get('category') or 'Certificate'
         records.append((c['id'],c['filename'],category,'Normal',
-                       {'Achievement':1,'Course completion':2,'Participation':3}.get(category,4),(c.get('excerpt') or '') + ' ' + re.sub(r'[_-]', ' ', c['filename'])))
+                       {'Achievement':1,'Course completion':2,'Participation':3}.get(category,4),evidence_text(c) + ' ' + re.sub(r'[_-]', ' ', c['filename'])))
     result=[]
     required={r['name'] for r in requirements if r['priority']=='required'}
     for ident,title,kind,tier,strength,source in records:

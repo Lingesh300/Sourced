@@ -40,6 +40,23 @@ export default function Interview({draft,request,token}){
     </header>
     {plan&&!card&&<p>No matching topics yet. Add a project or a specific skill to your resume.</p>}
     {card&&<>
+      <details className="study-map">
+        <summary>My study plan · {plan.cards.filter(c=>c.status==='JD only').length} skills missing from this resume</summary>
+        <p>These matches compare wording. A missing skill may still be in your library.</p>
+        {['JD only','JD and resume','Self-reported entry','Resume entry','Resume only'].map(group=>{
+          const items=plan.cards.map((c,i)=>({...c,i})).filter(c=>c.status===group)
+          return items.length?<section key={group}>
+            <h3>{group}</h3>
+            <div className="study-topics">{items.map(c=><button type="button" key={c.id}
+              disabled={busy} aria-pressed={index===c.i} onClick={e=>{
+                move(c.i)
+                const details=e.currentTarget.closest('details')
+                details.open=false
+                details.querySelector('summary').focus()
+              }}>{notes[c.i]?.done?'✓ ':''}{c.topic}{c.priority?' · '+c.priority:' · '+c.context.slice(0,42)}</button>)}</div>
+          </section>:null
+        })}
+      </details>
       <div className="practice-tools">
         <label>Practice topic
           <select disabled={busy} value={index} onChange={e=>move(Number(e.target.value))}>
