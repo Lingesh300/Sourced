@@ -1,3 +1,4 @@
+import Membership from "./Membership.jsx"
 import Interview from "./Interview.jsx"
 import TemplatePicker,{useTemplate} from './TemplatePicker.jsx'
 import React,{useContext,useEffect,useState} from 'react'
@@ -120,7 +121,7 @@ export default function ResumeStudio({jobId,onOpened}){
     return {ok:l.source && ['text','short_text','formal_text','legacy_text','legacy_skills','previous_certificate','old_certificate','skills_text','summary_text'].some(key=>l.source[key]&&wordsRetained(l.text,l.source[key]))}}
   const sections={summary:'Summary',education:'Other education entries',skills:'Skills',experience:'Experience',projects:'Projects',achievements:'Certificates','additional details':'Additional details'}
   function sectionOf(l){return l.section||({Project:'projects',Certificate:'achievements',Experience:'experience'}[l.source?.kind])||'additional details'}
-  return <><h1>Resume Studio</h1>
+  return <><h1>Resume Studio</h1><Membership request={request} token={token}/>
     {error&&<p role="alert">{error} <button disabled={working||dirty} onClick={()=>setReload(n=>n+1)}>Reload</button></p>}
     {loading?<p role="status">Opening drafts…</p>:!draft?<section className="panel"><h2>Start with a job</h2><p>Review the selected evidence in Job Match, then choose Write draft resume.</p><a href="#match" className="primary">Go to Job Match</a></section>:<>
     <label>Saved drafts <select disabled={working||dirty||templates.saving} value={draft.id} onChange={e=>{const id=e.target.value;run(async()=>openDraft(await request(token,'/drafts/'+id)))}}>{history.map(h=><option key={h.id} value={h.id}>{/^experience level\s*:/i.test(h.title)?'Resume draft':h.title} · {new Date(h.created_at).toLocaleDateString()}</option>)}</select></label>

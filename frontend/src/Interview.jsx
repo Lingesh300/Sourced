@@ -1,3 +1,4 @@
+import PracticeNotes from './PracticeNotes.jsx'
 import React,{useState} from 'react'
 import './interview.css'
 
@@ -58,7 +59,8 @@ export default function Interview({draft,request,token}){
           onChange={e=>{update({answer:e.target.value,feedback:null,done:false});setError('');setConsent(false)}}
           placeholder="Explain your reasoning in your own words."/>
       </label>
-      <small>Practice notes stay on this screen and clear when you leave.</small>
+      <PracticeNotes draft={draft} card={card} answer={answer} busy={busy}
+        restore={value=>{update({answer:value,feedback:null,done:false});setConsent(false)}}/>
       <details key={card.id}><summary>What to study and how to check your answer</summary>
         <p>{card.study}</p>
         <p>Can you give an example, explain a trade-off and say how you would test it?</p>
@@ -67,7 +69,15 @@ export default function Interview({draft,request,token}){
         <label><input type="checkbox" disabled={busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/>
           Send this question, topic and answer to the cloud model for feedback. Leave out personal or confidential details.</label>
         <button disabled={!consent||busy||answer.trim().length<10} onClick={()=>run(true)}>{busy?'Reviewing…':'Get AI feedback'}</button>
-      </div>:<p>Self-practice mode · Cloud feedback is off for this account.</p>}
+      </div>:<div className="practice-prompt">
+        <strong>Self-practice · Cloud feedback is off</strong>
+        <details><summary>See a sample review</summary>
+          <small>Example only. Your answer stays here and no credits are used.</small>
+          <p><strong>Sample answer</strong> “I tested the login form.”</p>
+          <p><strong>Observation</strong> You identified what you tested. The result is missing.</p>
+          <p><strong>Try this</strong> Describe one invalid input, the expected response and what actually happened.</p>
+          <p><strong>Follow-up</strong> How would you check that a failed login creates no session?</p>
+        </details></div>}
       {note.feedback&&<div className="practice-prompt" role="status">
         <strong>AI feedback</strong><p>{note.feedback.observation}</p>
         <strong>Try this</strong><p>{note.feedback.improve}</p>
