@@ -1,6 +1,18 @@
 # Sourced
 
-Phase 1 includes a React and Tailwind shell, Supabase email registration and sign-in, and a FastAPI account endpoint. In Workspace, choose one or more certificates and select Save to My Evidence. The library persists across reloads, supports viewing and downloading originals, and rejects identical files for the same account. Resume Studio creates editable drafts from evidence kept in Job Match.
+[Sourced](https://sourced-iota.vercel.app) helps students tailor a résumé to a job description using certificates, internship documents and GitHub projects. It flags unsupported skills for review before PDF or Word export.
+
+**Stack** · React, Tailwind CSS, FastAPI, Supabase and Tesseract OCR
+
+## Example workflow
+
+1. A job posting asks for Java, Spring Boot and React. Save a Java certificate and a React project in My Evidence.
+2. Confirm your role and paste the posting into Job Match. The certificate supports Java, but Spring Boot still needs evidence.
+3. Review the flagged skill in Resume Studio, edit the draft, approve it and export your résumé.
+
+**Manual check** — Save the same sample certificate twice under one account. After reloading, expect one record. You can view or download the original from the library.
+
+The setup notes use Applicant, the original name of the Supabase project.
 
 ## Run on Windows
 
